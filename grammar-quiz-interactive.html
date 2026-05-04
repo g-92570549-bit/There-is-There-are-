@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grammar Quiz</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh; padding: 20px; color: #333;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; color: #fff; padding: 30px 20px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.header .meta { font-size: 14px; opacity: 0.9; }
+.progress-bar { background: rgba(255,255,255,0.3); border-radius: 10px; height: 8px; margin: 20px 0; overflow: hidden; }
+.progress-fill { background: #fff; height: 100%; width: 0%; transition: width 0.4s ease; border-radius: 10px; }
+.question { background: #fff; border-radius: 16px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.question.active { display: block; }
+.q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #888; }
+.q-number { font-weight: 600; color: #667eea; }
+.q-text { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 25px; color: #222; }
+.options { display: flex; flex-direction: column; gap: 12px; }
+.option-wrapper { display: flex; flex-direction: column; }
+.option {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  border: 2px solid #e8e8e8; border-radius: 12px; background: #fafafa;
+  cursor: pointer; transition: all 0.2s; text-align: left; font-size: 15px; width: 100%;
+}
+[dir="rtl"] .option { text-align: right; flex-direction: row-reverse; }
+.option:hover:not(.disabled) { border-color: #667eea; background: #f5f3ff; }
+.option.selected { border-color: #667eea; background: #ede9fe; }
+.option.correct { border-color: #22c55e; background: #dcfce7; }
+.option.incorrect { border-color: #ef4444; background: #fee2e2; }
+.option.disabled { cursor: default; }
+.option.show-correct { border-color: #22c55e; background: #dcfce7; }
+.opt-label {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #e8e8e8;
+  font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.option.selected .opt-label { background: #667eea; color: #fff; }
+.option.correct .opt-label { background: #22c55e; color: #fff; }
+.option.incorrect .opt-label { background: #ef4444; color: #fff; }
+.option.show-correct .opt-label { background: #22c55e; color: #fff; }
+.opt-text { padding-top: 5px; line-height: 1.5; }
+
+/* Individual option feedback */
+.option-feedback {
+  margin: 8px 0 4px 46px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[dir="rtl"] .option-feedback { margin-left: 0; margin-right: 46px; }
+.option-feedback.correct-feedback {
+  background: #dcfce7;
+  border-left: 3px solid #22c55e;
+}
+.option-feedback.incorrect-feedback {
+  background: #fef3f2;
+  border-left: 3px solid #fca5a5;
+}
+[dir="rtl"] .option-feedback.correct-feedback,
+[dir="rtl"] .option-feedback.incorrect-feedback {
+  border-left: none;
+  border-right: 3px solid;
+}
+[dir="rtl"] .option-feedback.correct-feedback { border-right-color: #22c55e; }
+[dir="rtl"] .option-feedback.incorrect-feedback { border-right-color: #fca5a5; }
+.feedback-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback-status.correct { color: #166534; }
+.feedback-status.incorrect { color: #991b1b; }
+.feedback-rationale { color: #444; }
+
+/* Hint box */
+.hint-box {
+  margin: 12px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+.hint-toggle {
+  width: 100%;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #92400e;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint-toggle:hover { background: #fef3c7; }
+.hint-content {
+  padding: 0 16px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s, padding 0.3s;
+  font-size: 14px;
+  color: #78350f;
+  line-height: 1.5;
+}
+.hint-box.show .hint-content {
+  padding: 0 16px 12px;
+  max-height: 200px;
+}
+
+.next-btn {
+  margin-top: 20px; width: 100%; padding: 14px;
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none;
+  border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.4); }
+.hidden { display: none !important; }
+.results { background: #fff; border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.results.active { display: block; }
+.results h2 { font-size: 28px; margin-bottom: 10px; color: #333; }
+.results .score { font-size: 64px; font-weight: 700; color: #667eea; margin: 20px 0; }
+.results .score-text { font-size: 18px; color: #666; margin-bottom: 30px; }
+.restart-btn {
+  padding: 14px 40px; background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+
+/* Math CSS */
+.math, .math-block { font-family: "Cambria Math", "Times New Roman", Times, serif; font-style: italic; }
+.math-block { display: block; text-align: center; margin: 10px 0; font-size: 110%; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; }
+.frac-num { border-bottom: 1px solid currentColor; padding: 0 4px 2px; line-height: 1.2; }
+.frac-den { padding: 2px 4px 0; line-height: 1.2; }
+.sqrt { white-space: nowrap; }
+.sqrt-content { border-top: 1px solid currentColor; padding: 0 3px; margin-left: 2px; }
+sup, sub { font-size: 0.75em; }
+sup { vertical-align: super; }
+sub { vertical-align: sub; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Grammar Quiz</h1>
+    <div class="meta">30 questions</div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+  <div id="quiz-container">
+        <div class="question" data-index="0">
+          <div class="q-header">
+            <span class="q-number">Question 1</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ a comfy sofa in the living room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look at the word 'a' before the item to see if it is singular or plural.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This form is used for plural items, but 'a comfy sofa' indicates there is only one.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form is used for plural items, but 'a comfy sofa' indicates there is only one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This verb form is only used with the first-person singular pronoun 'I'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb form is only used with the first-person singular pronoun 'I'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is the base form of the verb and does not agree with a singular subject in a standard present tense sentence.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the base form of the verb and does not agree with a singular subject in a standard present tense sentence.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The phrase refers to a single sofa, so the singular form of the verb 'to be' is required.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The phrase refers to a single sofa, so the singular form of the verb 'to be' is required.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="1">
+          <div class="q-header">
+            <span class="q-number">Question 2</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Choose the correct words to complete the sentence: ____ six wooden chairs in the dining room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Check if the word 'chairs' refers to one thing or many things.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The verb 'has' is not used in this construction to describe the existence or location of items.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There has</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb 'has' is not used in this construction to describe the existence or location of items.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="While grammatically possible for past tense, 'are' is the standard present tense match for plural lists.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">While grammatically possible for past tense, 'are' is the standard present tense match for plural lists.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is used for singular subjects, but 'six wooden chairs' refers to multiple items.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is used for singular subjects, but 'six wooden chairs' refers to multiple items.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The number 'six' and the plural noun 'chairs' require the plural verb form.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'six' and the plural noun 'chairs' require the plural verb form.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="2">
+          <div class="q-header">
+            <span class="q-number">Question 3</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence: ____ a silver mirror in the hall.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The word 'a' usually means there is only one of something.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The sentence mentions 'a' mirror, which is a single object requiring a singular verb.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The sentence mentions 'a' mirror, which is a single object requiring a singular verb.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is a plural negative form and does not match the singular subject.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There aren't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a plural negative form and does not match the singular subject.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This would imply there are multiple mirrors, but the sentence uses the singular 'a mirror'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would imply there are multiple mirrors, but the sentence uses the singular 'a mirror'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The verb needs to be conjugated to 'is' to match the singular subject 'mirror'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb needs to be conjugated to 'is' to match the singular subject 'mirror'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="3">
+          <div class="q-header">
+            <span class="q-number">Question 4</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Which phrase correctly starts this sentence? ____ two soft pillows in the bedroom.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Consider the number 'two' and how it affects the verb choice.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is the singular negative form and does not match the plural 'pillows'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There isn't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the singular negative form and does not match the plural 'pillows'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This verb form is never used with the word 'there' to describe objects.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb form is never used with the word 'there' to describe objects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The number 'two' indicates a plural subject, which requires the plural verb 'are'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'two' indicates a plural subject, which requires the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The word 'is' is only used when there is one pillow, not two.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'is' is only used when there is one pillow, not two.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="4">
+          <div class="q-header">
+            <span class="q-number">Question 5</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ ten ripe bananas in the kitchen.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The word 'bananas' ends in 's', which often means there is more than one.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is grammatically incorrect as 'they' must be paired with 'are' for plural subjects.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">They is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is grammatically incorrect as 'they' must be paired with 'are' for plural subjects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="The plural count of 'ten' requires the plural form of the verb 'to be'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural count of 'ten' requires the plural form of the verb 'to be'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This form is reserved for singular items, but there are ten bananas here.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form is reserved for singular items, but there are ten bananas here.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This pronoun refers to a single object, but the sentence is describing a group of items using 'there'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">It is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This pronoun refers to a single object, but the sentence is describing a group of items using 'there'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="5">
+          <div class="q-header">
+            <span class="q-number">Question 6</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence from the 'Normal Day' list: ____ a dusty bicycle in the cellar.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about whether there is one bicycle or many bicycles in the cellar.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The subject 'a dusty bicycle' is singular, so 'is' must be used.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The subject 'a dusty bicycle' is singular, so 'is' must be used.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This would be used if there were multiple bicycles, but there is only one.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be used if there were multiple bicycles, but there is only one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This word order is used for asking a question, not for making a statement.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Is there</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This word order is used for asking a question, not for making a statement.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is used for plural questions, whereas the sentence is a singular statement.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Are there</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is used for plural questions, whereas the sentence is a singular statement.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="6">
+          <div class="q-header">
+            <span class="q-number">Question 7</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ a sleeping dragon in the living room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The word 'dragon' does not have an 's' at the end, so it is singular.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This form of the verb is incorrect when used with 'there'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form of the verb is incorrect when used with 'there'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This would be used for multiple dragons, but the sentence describes only one.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be used for multiple dragons, but the sentence describes only one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is a plural past tense verb and doesn't match the singular subject 'dragon'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There were</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a plural past tense verb and doesn't match the singular subject 'dragon'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="We use 'is' because 'a sleeping dragon' refers to one single dragon.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">We use 'is' because 'a sleeping dragon' refers to one single dragon.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="7">
+          <div class="q-header">
+            <span class="q-number">Question 8</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ four hungry penguins in the dining room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look at the number of penguins before you choose the verb.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The word 'four' indicates a plural number, so the plural verb 'are' is necessary.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'four' indicates a plural number, so the plural verb 'are' is necessary.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is a singular past tense form, which does not match the plural 'penguins'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular past tense form, which does not match the plural 'penguins'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is the infinitive form and is not used to start this type of descriptive sentence.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is the infinitive form and is not used to start this type of descriptive sentence.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The verb 'is' cannot be used with plural numbers like 'four'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb 'is' cannot be used with plural numbers like 'four'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="8">
+          <div class="q-header">
+            <span class="q-number">Question 9</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence from the 'Slightly Chaotic' list: ____ a golden statue in the hall.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The word 'a' tells us there is only one statue.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This form is for plural subjects, but the sentence mentions only one statue.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form is for plural subjects, but the sentence mentions only one statue.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is a plural negative verb and does not match the singular subject.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There aren't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a plural negative verb and does not match the singular subject.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The verb 'to be' must be changed to 'is' to agree with a single statue.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb 'to be' must be changed to 'is' to agree with a single statue.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The subject 'a golden statue' is a single item, so 'is' is the correct verb.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The subject 'a golden statue' is a single item, so 'is' is the correct verb.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="9">
+          <div class="q-header">
+            <span class="q-number">Question 10</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ twenty colourful balloons in the bedroom.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The number 'twenty' is a lot more than one!</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is a singular past tense verb and does not fit the plural subject 'balloons'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular past tense verb and does not fit the plural subject 'balloons'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The pronoun 'it' is singular and cannot be used with the plural verb 'are'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">It are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The pronoun 'it' is singular and cannot be used with the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The number 'twenty' is plural, so we must use the plural verb 'are'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'twenty' is plural, so we must use the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This singular verb cannot be used with the plural number 'twenty'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This singular verb cannot be used with the plural number 'twenty'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="10">
+          <div class="q-header">
+            <span class="q-number">Question 11</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence: ____ a helpful robot in the kitchen.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Is there one robot or many robots in the kitchen?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This would suggest multiple robots, but 'a robot' means there is just one.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would suggest multiple robots, but 'a robot' means there is just one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="In a standard sentence, 'be' must change to 'is' for singular subjects.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">In a standard sentence, 'be' must change to 'is' for singular subjects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="Because there is only one helpful robot, we use the singular verb 'is'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Because there is only one helpful robot, we use the singular verb 'is'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is used for plural groups, but the sentence describes a single robot.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">They are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is used for plural groups, but the sentence describes a single robot.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="11">
+          <div class="q-header">
+            <span class="q-number">Question 12</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ five glowing crystals in the cellar.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Check the word 'crystals' and the number 'five' to see if it is plural.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is only for one item, but here we have five crystals.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is only for one item, but here we have five crystals.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="The noun 'crystals' is plural and the number 'five' confirms that we need the plural verb 'are'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The noun 'crystals' is plural and the number 'five' confirms that we need the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This form of the verb is incorrect when used with 'there' to describe objects.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form of the verb is incorrect when used with 'there' to describe objects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is a singular negative form and doesn't match the plural number 'five'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There isn't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular negative form and doesn't match the plural number 'five'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="12">
+          <div class="q-header">
+            <span class="q-number">Question 13</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">From the 'Nature Indoors' list: ____ a giant oak tree in the living room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Does the sentence describe one tree or several trees?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The verb 'to be' must be conjugated to 'is' to match the singular 'tree'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb 'to be' must be conjugated to 'is' to match the singular 'tree'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is used for plural questions, not for stating a fact about a single tree.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Are there</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is used for plural questions, not for stating a fact about a single tree.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This plural verb would be incorrect because there is only one tree mentioned.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This plural verb would be incorrect because there is only one tree mentioned.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The sentence describes one giant oak tree, so the singular verb 'is' is required.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The sentence describes one giant oak tree, so the singular verb 'is' is required.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="13">
+          <div class="q-header">
+            <span class="q-number">Question 14</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ three tiny squirrels in the dining room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look at the number 'three' to help you decide.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The word 'is' only works for one squirrel, not three.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'is' only works for one squirrel, not three.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This verb form is only used with the word 'I'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb form is only used with the word 'I'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The word 'three' means there is more than one squirrel, so 'are' is the correct choice.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'three' means there is more than one squirrel, so 'are' is the correct choice.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is a singular verb and does not match the plural 'squirrels'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular verb and does not match the plural 'squirrels'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="14">
+          <div class="q-header">
+            <span class="q-number">Question 15</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence: ____ a trickling fountain in the hall.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Does 'a trickling fountain' mean one or many?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This would be used for multiple fountains, but the sentence only mentions one.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be used for multiple fountains, but the sentence only mentions one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is plural and negative, which doesn't match the singular subject.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There aren't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is plural and negative, which doesn't match the singular subject.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is grammatically incorrect as 'it' is singular and 'are' is plural.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">It are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is grammatically incorrect as 'it' is singular and 'are' is plural.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The subject 'a trickling fountain' is singular, so 'is' is the correct verb.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The subject 'a trickling fountain' is singular, so 'is' is the correct verb.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="15">
+          <div class="q-header">
+            <span class="q-number">Question 16</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ one hundred butterflies in the bedroom.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Consider if one hundred is a singular or plural amount.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The verb must be changed to 'are' for plural subjects.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb must be changed to 'are' for plural subjects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="One hundred is much more than one, so 'is' cannot be used.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">One hundred is much more than one, so 'is' cannot be used.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is a singular verb and doesn't match the plural noun 'butterflies'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular verb and doesn't match the plural noun 'butterflies'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="Even though 'one' is in the number, 'one hundred' is plural, requiring 'are'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Even though 'one' is in the number, 'one hundred' is plural, requiring 'are'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="16">
+          <div class="q-header">
+            <span class="q-number">Question 17</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence: ____ a small herb garden in the kitchen.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about whether 'a garden' is one item or many.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="We must use 'is' to match the singular subject in this sentence.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">We must use 'is' to match the singular subject in this sentence.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This would refer to multiple things, but the subject is a single garden.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">They are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would refer to multiple things, but the subject is a single garden.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="A 'small herb garden' is one single thing, so we use 'is'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">A 'small herb garden' is one single thing, so we use 'is'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This form is used for multiple gardens, but here we have only one.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form is used for multiple gardens, but here we have only one.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="17">
+          <div class="q-header">
+            <span class="q-number">Question 18</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ seven fuzzy mushrooms in the cellar.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Check the number of mushrooms before choosing the verb.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The plural number 'seven' means we must use the plural verb 'are'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural number 'seven' means we must use the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is singular and negative, making it a mismatch for 'seven mushrooms'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There isn't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is singular and negative, making it a mismatch for 'seven mushrooms'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The word 'am' is only used for the word 'I'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'am' is only used for the word 'I'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This verb is for singular things, but there are seven mushrooms here.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb is for singular things, but there are seven mushrooms here.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="18">
+          <div class="q-header">
+            <span class="q-number">Question 19</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">From the 'Number Cruncher' list: ____ one grand piano in the living room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look at the number word 'one' to help you.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is plural past tense and does not fit the singular subject 'one grand piano'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There were</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is plural past tense and does not fit the singular subject 'one grand piano'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="We only use 'are' when there is more than one of something.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">We only use 'are' when there is more than one of something.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The verb needs to be 'is' to work with the singular subject 'piano'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb needs to be 'is' to work with the singular subject 'piano'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="The number 'one' tells us the subject is singular, so 'is' is correct.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'one' tells us the subject is singular, so 'is' is correct.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="19">
+          <div class="q-header">
+            <span class="q-number">Question 20</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ twelve crystal glasses in the dining room.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Is twelve a singular or plural number?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is singular and doesn't match the plural noun 'glasses'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is singular and doesn't match the plural noun 'glasses'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The verb 'am' is only used with 'I', never with 'there'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb 'am' is only used with 'I', never with 'there'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The number 'twelve' is more than one, so the plural verb 'are' is used.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'twelve' is more than one, so the plural verb 'are' is used.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This singular verb does not work with the plural number 'twelve'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This singular verb does not work with the plural number 'twelve'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="20">
+          <div class="q-header">
+            <span class="q-number">Question 21</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the sentence: ____ one red umbrella in the hall.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Does 'one' mean you use 'is' or 'are'?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This would suggest multiple umbrellas, but there is only one.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would suggest multiple umbrellas, but there is only one.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The verb must be 'is' to correctly describe a single object.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb must be 'is' to correctly describe a single object.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The subject is 'one red umbrella', which is singular and requires 'is'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The subject is 'one red umbrella', which is singular and requires 'is'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is a plural negative form and doesn't match the singular subject.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There aren't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a plural negative form and doesn't match the singular subject.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="21">
+          <div class="q-header">
+            <span class="q-number">Question 22</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ fifty comic books in the bedroom.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Fifty is a very large number, so it is plural.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Fifty is a plural number, so it must be paired with the plural verb 'are'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Fifty is a plural number, so it must be paired with the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is a singular verb and doesn't match the plural 'comic books'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular verb and doesn't match the plural 'comic books'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The word 'it' is used for one thing, not for a large group like fifty books.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">It is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'it' is used for one thing, not for a large group like fifty books.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="We use 'is' for one item, but here there are fifty comic books.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">We use 'is' for one item, but here there are fifty comic books.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="22">
+          <div class="q-header">
+            <span class="q-number">Question 23</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">____ nine shiny pots in the kitchen.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Check the number 'nine' to see if it's singular or plural.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This singular verb cannot be used with the plural 'nine pots'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This singular verb cannot be used with the plural 'nine pots'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="The plural number 'nine' and plural noun 'pots' require 'are'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural number 'nine' and plural noun 'pots' require 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is a singular past tense form and doesn't match the plural subject.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular past tense form and doesn't match the plural subject.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This form of the verb is not used in this type of sentence.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This form of the verb is not used in this type of sentence.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="23">
+          <div class="q-header">
+            <span class="q-number">Question 24</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Complete the final 'Number Cruncher' sentence: ____ forty-two cardboard boxes in the cellar.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Decide if 'forty-two' is singular or plural.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is used for one item, but 'forty-two' indicates many items.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is used for one item, but 'forty-two' indicates many items.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="In a standard sentence, 'are' is the correct conjugated form for plural subjects.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">In a standard sentence, 'are' is the correct conjugated form for plural subjects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The plural number 'forty-two' means the plural verb 'are' is the correct choice.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural number 'forty-two' means the plural verb 'are' is the correct choice.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is grammatically incorrect because 'they' is plural and 'is' is singular.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">They is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is grammatically incorrect because 'they' is plural and 'is' is singular.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="24">
+          <div class="q-header">
+            <span class="q-number">Question 25</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Which of these sentences is correct?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Make sure the verb ('is' or 'are') matches the number of objects.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The word 'is' correctly matches the singular number 'one'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There is one silver mirror.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'is' correctly matches the singular number 'one'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The singular verb 'is' cannot be used with the plural number 'six'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is six wooden chairs.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The singular verb 'is' cannot be used with the plural number 'six'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The plural verb 'are' cannot be used with the singular item 'a dusty bicycle'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are a dusty bicycle.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural verb 'are' cannot be used with the singular item 'a dusty bicycle'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The plural verb 'are' cannot be used with the singular item 'one silver mirror'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There are one silver mirror.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The plural verb 'are' cannot be used with the singular item 'one silver mirror'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="25">
+          <div class="q-header">
+            <span class="q-number">Question 26</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">If you see the phrase 'ten ripe bananas', which starting phrase should you use?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Count how many bananas are being described.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The word 'ten' indicates more than one banana, so we use 'are'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'ten' indicates more than one banana, so we use 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="We only use 'is' if there is just one banana.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">We only use 'is' if there is just one banana.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This verb form is never used with objects in this way.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb form is never used with objects in this way.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This would be used for one single object, not for ten bananas.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">It is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be used for one single object, not for ten bananas.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="26">
+          <div class="q-header">
+            <span class="q-number">Question 27</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Choose the correct verb for: ____ a helpful robot.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Check the word 'a' before 'helpful robot'.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Though singular, 'is' is the standard present tense match for the provided lists.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Though singular, 'is' is the standard present tense match for the provided lists.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is plural and would not match the singular 'a robot'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There aren't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is plural and would not match the singular 'a robot'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="Since there is only one robot, the singular 'is' is correct.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Since there is only one robot, the singular 'is' is correct.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The word 'are' is only for multiple robots.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'are' is only for multiple robots.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="27">
+          <div class="q-header">
+            <span class="q-number">Question 28</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ twenty colourful balloons.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look at the plural noun 'balloons' and the number 'twenty'.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="This is singular and negative, which doesn't match the plural number 'twenty'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There isn't</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is singular and negative, which doesn't match the plural number 'twenty'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This would be used if there were only one balloon.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This would be used if there were only one balloon.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The number 'twenty' is plural, so we use 'are'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'twenty' is plural, so we use 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This verb form does not belong in this sentence.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There am</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This verb form does not belong in this sentence.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="28">
+          <div class="q-header">
+            <span class="q-number">Question 29</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Which of these is a plural phrase from the 'Nature Indoors' list?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Look for the sentence that uses the word 'are' and a number bigger than one.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The number 'three' and the verb 'are' correctly identify a plural subject.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are three tiny squirrels.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'three' and the verb 'are' correctly identify a plural subject.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is a singular phrase because it describes only one fountain.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is a trickling fountain.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular phrase because it describes only one fountain.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="This is singular as it refers to just one tree.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There is a giant oak tree.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is singular as it refers to just one tree.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The word 'is' and 'a' both show that this is a singular subject.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There is a small herb garden.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The word 'is' and 'a' both show that this is a singular subject.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="29">
+          <div class="q-header">
+            <span class="q-number">Question 30</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Fill in the blank: ____ five glowing crystals.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Is 'five' a singular number or a plural number?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The number 'five' means we must use the plural verb 'are'.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">There are</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The number 'five' means we must use the plural verb 'are'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is only for singular items, but there are five crystals.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">There is</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is only for singular items, but there are five crystals.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="The verb must be conjugated to 'are' for plural subjects.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">There be</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The verb must be conjugated to 'are' for plural subjects.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This is a singular past tense verb and does not match the plural crystals.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">There was</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is a singular past tense verb and does not match the plural crystals.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      </div>
+  <div class="results" id="results">
+    <h2>Quiz Complete!</h2>
+    <div class="score" id="score">0%</div>
+    <div class="score-text" id="score-text"></div>
+    <button class="restart-btn" onclick="restart()">Try Again</button>
+  </div>
+</div>
+<script>
+const quizData = [{"question":"Fill in the blank: ____ a comfy sofa in the living room.","hint":"Look at the word 'a' before the item to see if it is singular or plural.","options":[{"label":"A","text":"There are","isCorrect":false,"rationale":"This form is used for plural items, but 'a comfy sofa' indicates there is only one."},{"label":"B","text":"There am","isCorrect":false,"rationale":"This verb form is only used with the first-person singular pronoun 'I'."},{"label":"C","text":"There be","isCorrect":false,"rationale":"This is the base form of the verb and does not agree with a singular subject in a standard present tense sentence."},{"label":"D","text":"There is","isCorrect":true,"rationale":"The phrase refers to a single sofa, so the singular form of the verb 'to be' is required."}]},{"question":"Choose the correct words to complete the sentence: ____ six wooden chairs in the dining room.","hint":"Check if the word 'chairs' refers to one thing or many things.","options":[{"label":"A","text":"There has","isCorrect":false,"rationale":"The verb 'has' is not used in this construction to describe the existence or location of items."},{"label":"B","text":"There was","isCorrect":false,"rationale":"While grammatically possible for past tense, 'are' is the standard present tense match for plural lists."},{"label":"C","text":"There is","isCorrect":false,"rationale":"This is used for singular subjects, but 'six wooden chairs' refers to multiple items."},{"label":"D","text":"There are","isCorrect":true,"rationale":"The number 'six' and the plural noun 'chairs' require the plural verb form."}]},{"question":"Complete the sentence: ____ a silver mirror in the hall.","hint":"The word 'a' usually means there is only one of something.","options":[{"label":"A","text":"There is","isCorrect":true,"rationale":"The sentence mentions 'a' mirror, which is a single object requiring a singular verb."},{"label":"B","text":"There aren't","isCorrect":false,"rationale":"This is a plural negative form and does not match the singular subject."},{"label":"C","text":"There are","isCorrect":false,"rationale":"This would imply there are multiple mirrors, but the sentence uses the singular 'a mirror'."},{"label":"D","text":"There be","isCorrect":false,"rationale":"The verb needs to be conjugated to 'is' to match the singular subject 'mirror'."}]},{"question":"Which phrase correctly starts this sentence? ____ two soft pillows in the bedroom.","hint":"Consider the number 'two' and how it affects the verb choice.","options":[{"label":"A","text":"There isn't","isCorrect":false,"rationale":"This is the singular negative form and does not match the plural 'pillows'."},{"label":"B","text":"There am","isCorrect":false,"rationale":"This verb form is never used with the word 'there' to describe objects."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The number 'two' indicates a plural subject, which requires the plural verb 'are'."},{"label":"D","text":"There is","isCorrect":false,"rationale":"The word 'is' is only used when there is one pillow, not two."}]},{"question":"Fill in the blank: ____ ten ripe bananas in the kitchen.","hint":"The word 'bananas' ends in 's', which often means there is more than one.","options":[{"label":"A","text":"They is","isCorrect":false,"rationale":"This is grammatically incorrect as 'they' must be paired with 'are' for plural subjects."},{"label":"B","text":"There are","isCorrect":true,"rationale":"The plural count of 'ten' requires the plural form of the verb 'to be'."},{"label":"C","text":"There is","isCorrect":false,"rationale":"This form is reserved for singular items, but there are ten bananas here."},{"label":"D","text":"It is","isCorrect":false,"rationale":"This pronoun refers to a single object, but the sentence is describing a group of items using 'there'."}]},{"question":"Complete the sentence from the 'Normal Day' list: ____ a dusty bicycle in the cellar.","hint":"Think about whether there is one bicycle or many bicycles in the cellar.","options":[{"label":"A","text":"There is","isCorrect":true,"rationale":"The subject 'a dusty bicycle' is singular, so 'is' must be used."},{"label":"B","text":"There are","isCorrect":false,"rationale":"This would be used if there were multiple bicycles, but there is only one."},{"label":"C","text":"Is there","isCorrect":false,"rationale":"This word order is used for asking a question, not for making a statement."},{"label":"D","text":"Are there","isCorrect":false,"rationale":"This is used for plural questions, whereas the sentence is a singular statement."}]},{"question":"Fill in the blank: ____ a sleeping dragon in the living room.","hint":"The word 'dragon' does not have an 's' at the end, so it is singular.","options":[{"label":"A","text":"There am","isCorrect":false,"rationale":"This form of the verb is incorrect when used with 'there'."},{"label":"B","text":"There are","isCorrect":false,"rationale":"This would be used for multiple dragons, but the sentence describes only one."},{"label":"C","text":"There were","isCorrect":false,"rationale":"This is a plural past tense verb and doesn't match the singular subject 'dragon'."},{"label":"D","text":"There is","isCorrect":true,"rationale":"We use 'is' because 'a sleeping dragon' refers to one single dragon."}]},{"question":"____ four hungry penguins in the dining room.","hint":"Look at the number of penguins before you choose the verb.","options":[{"label":"A","text":"There are","isCorrect":true,"rationale":"The word 'four' indicates a plural number, so the plural verb 'are' is necessary."},{"label":"B","text":"There was","isCorrect":false,"rationale":"This is a singular past tense form, which does not match the plural 'penguins'."},{"label":"C","text":"There be","isCorrect":false,"rationale":"This is the infinitive form and is not used to start this type of descriptive sentence."},{"label":"D","text":"There is","isCorrect":false,"rationale":"The verb 'is' cannot be used with plural numbers like 'four'."}]},{"question":"Complete the sentence from the 'Slightly Chaotic' list: ____ a golden statue in the hall.","hint":"The word 'a' tells us there is only one statue.","options":[{"label":"A","text":"There are","isCorrect":false,"rationale":"This form is for plural subjects, but the sentence mentions only one statue."},{"label":"B","text":"There aren't","isCorrect":false,"rationale":"This is a plural negative verb and does not match the singular subject."},{"label":"C","text":"There be","isCorrect":false,"rationale":"The verb 'to be' must be changed to 'is' to agree with a single statue."},{"label":"D","text":"There is","isCorrect":true,"rationale":"The subject 'a golden statue' is a single item, so 'is' is the correct verb."}]},{"question":"Fill in the blank: ____ twenty colourful balloons in the bedroom.","hint":"The number 'twenty' is a lot more than one!","options":[{"label":"A","text":"There was","isCorrect":false,"rationale":"This is a singular past tense verb and does not fit the plural subject 'balloons'."},{"label":"B","text":"It are","isCorrect":false,"rationale":"The pronoun 'it' is singular and cannot be used with the plural verb 'are'."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The number 'twenty' is plural, so we must use the plural verb 'are'."},{"label":"D","text":"There is","isCorrect":false,"rationale":"This singular verb cannot be used with the plural number 'twenty'."}]},{"question":"Complete the sentence: ____ a helpful robot in the kitchen.","hint":"Is there one robot or many robots in the kitchen?","options":[{"label":"A","text":"There are","isCorrect":false,"rationale":"This would suggest multiple robots, but 'a robot' means there is just one."},{"label":"B","text":"There be","isCorrect":false,"rationale":"In a standard sentence, 'be' must change to 'is' for singular subjects."},{"label":"C","text":"There is","isCorrect":true,"rationale":"Because there is only one helpful robot, we use the singular verb 'is'."},{"label":"D","text":"They are","isCorrect":false,"rationale":"This is used for plural groups, but the sentence describes a single robot."}]},{"question":"____ five glowing crystals in the cellar.","hint":"Check the word 'crystals' and the number 'five' to see if it is plural.","options":[{"label":"A","text":"There is","isCorrect":false,"rationale":"This is only for one item, but here we have five crystals."},{"label":"B","text":"There are","isCorrect":true,"rationale":"The noun 'crystals' is plural and the number 'five' confirms that we need the plural verb 'are'."},{"label":"C","text":"There am","isCorrect":false,"rationale":"This form of the verb is incorrect when used with 'there' to describe objects."},{"label":"D","text":"There isn't","isCorrect":false,"rationale":"This is a singular negative form and doesn't match the plural number 'five'."}]},{"question":"From the 'Nature Indoors' list: ____ a giant oak tree in the living room.","hint":"Does the sentence describe one tree or several trees?","options":[{"label":"A","text":"There be","isCorrect":false,"rationale":"The verb 'to be' must be conjugated to 'is' to match the singular 'tree'."},{"label":"B","text":"Are there","isCorrect":false,"rationale":"This is used for plural questions, not for stating a fact about a single tree."},{"label":"C","text":"There are","isCorrect":false,"rationale":"This plural verb would be incorrect because there is only one tree mentioned."},{"label":"D","text":"There is","isCorrect":true,"rationale":"The sentence describes one giant oak tree, so the singular verb 'is' is required."}]},{"question":"____ three tiny squirrels in the dining room.","hint":"Look at the number 'three' to help you decide.","options":[{"label":"A","text":"There is","isCorrect":false,"rationale":"The word 'is' only works for one squirrel, not three."},{"label":"B","text":"There am","isCorrect":false,"rationale":"This verb form is only used with the word 'I'."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The word 'three' means there is more than one squirrel, so 'are' is the correct choice."},{"label":"D","text":"There was","isCorrect":false,"rationale":"This is a singular verb and does not match the plural 'squirrels'."}]},{"question":"Complete the sentence: ____ a trickling fountain in the hall.","hint":"Does 'a trickling fountain' mean one or many?","options":[{"label":"A","text":"There are","isCorrect":false,"rationale":"This would be used for multiple fountains, but the sentence only mentions one."},{"label":"B","text":"There aren't","isCorrect":false,"rationale":"This is plural and negative, which doesn't match the singular subject."},{"label":"C","text":"It are","isCorrect":false,"rationale":"This is grammatically incorrect as 'it' is singular and 'are' is plural."},{"label":"D","text":"There is","isCorrect":true,"rationale":"The subject 'a trickling fountain' is singular, so 'is' is the correct verb."}]},{"question":"____ one hundred butterflies in the bedroom.","hint":"Consider if one hundred is a singular or plural amount.","options":[{"label":"A","text":"There be","isCorrect":false,"rationale":"The verb must be changed to 'are' for plural subjects."},{"label":"B","text":"There is","isCorrect":false,"rationale":"One hundred is much more than one, so 'is' cannot be used."},{"label":"C","text":"There was","isCorrect":false,"rationale":"This is a singular verb and doesn't match the plural noun 'butterflies'."},{"label":"D","text":"There are","isCorrect":true,"rationale":"Even though 'one' is in the number, 'one hundred' is plural, requiring 'are'."}]},{"question":"Complete the sentence: ____ a small herb garden in the kitchen.","hint":"Think about whether 'a garden' is one item or many.","options":[{"label":"A","text":"There be","isCorrect":false,"rationale":"We must use 'is' to match the singular subject in this sentence."},{"label":"B","text":"They are","isCorrect":false,"rationale":"This would refer to multiple things, but the subject is a single garden."},{"label":"C","text":"There is","isCorrect":true,"rationale":"A 'small herb garden' is one single thing, so we use 'is'."},{"label":"D","text":"There are","isCorrect":false,"rationale":"This form is used for multiple gardens, but here we have only one."}]},{"question":"____ seven fuzzy mushrooms in the cellar.","hint":"Check the number of mushrooms before choosing the verb.","options":[{"label":"A","text":"There are","isCorrect":true,"rationale":"The plural number 'seven' means we must use the plural verb 'are'."},{"label":"B","text":"There isn't","isCorrect":false,"rationale":"This is singular and negative, making it a mismatch for 'seven mushrooms'."},{"label":"C","text":"There am","isCorrect":false,"rationale":"The word 'am' is only used for the word 'I'."},{"label":"D","text":"There is","isCorrect":false,"rationale":"This verb is for singular things, but there are seven mushrooms here."}]},{"question":"From the 'Number Cruncher' list: ____ one grand piano in the living room.","hint":"Look at the number word 'one' to help you.","options":[{"label":"A","text":"There were","isCorrect":false,"rationale":"This is plural past tense and does not fit the singular subject 'one grand piano'."},{"label":"B","text":"There are","isCorrect":false,"rationale":"We only use 'are' when there is more than one of something."},{"label":"C","text":"There be","isCorrect":false,"rationale":"The verb needs to be 'is' to work with the singular subject 'piano'."},{"label":"D","text":"There is","isCorrect":true,"rationale":"The number 'one' tells us the subject is singular, so 'is' is correct."}]},{"question":"____ twelve crystal glasses in the dining room.","hint":"Is twelve a singular or plural number?","options":[{"label":"A","text":"There was","isCorrect":false,"rationale":"This is singular and doesn't match the plural noun 'glasses'."},{"label":"B","text":"There am","isCorrect":false,"rationale":"The verb 'am' is only used with 'I', never with 'there'."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The number 'twelve' is more than one, so the plural verb 'are' is used."},{"label":"D","text":"There is","isCorrect":false,"rationale":"This singular verb does not work with the plural number 'twelve'."}]},{"question":"Complete the sentence: ____ one red umbrella in the hall.","hint":"Does 'one' mean you use 'is' or 'are'?","options":[{"label":"A","text":"There are","isCorrect":false,"rationale":"This would suggest multiple umbrellas, but there is only one."},{"label":"B","text":"There be","isCorrect":false,"rationale":"The verb must be 'is' to correctly describe a single object."},{"label":"C","text":"There is","isCorrect":true,"rationale":"The subject is 'one red umbrella', which is singular and requires 'is'."},{"label":"D","text":"There aren't","isCorrect":false,"rationale":"This is a plural negative form and doesn't match the singular subject."}]},{"question":"____ fifty comic books in the bedroom.","hint":"Fifty is a very large number, so it is plural.","options":[{"label":"A","text":"There are","isCorrect":true,"rationale":"Fifty is a plural number, so it must be paired with the plural verb 'are'."},{"label":"B","text":"There was","isCorrect":false,"rationale":"This is a singular verb and doesn't match the plural 'comic books'."},{"label":"C","text":"It is","isCorrect":false,"rationale":"The word 'it' is used for one thing, not for a large group like fifty books."},{"label":"D","text":"There is","isCorrect":false,"rationale":"We use 'is' for one item, but here there are fifty comic books."}]},{"question":"____ nine shiny pots in the kitchen.","hint":"Check the number 'nine' to see if it's singular or plural.","options":[{"label":"A","text":"There is","isCorrect":false,"rationale":"This singular verb cannot be used with the plural 'nine pots'."},{"label":"B","text":"There are","isCorrect":true,"rationale":"The plural number 'nine' and plural noun 'pots' require 'are'."},{"label":"C","text":"There was","isCorrect":false,"rationale":"This is a singular past tense form and doesn't match the plural subject."},{"label":"D","text":"There am","isCorrect":false,"rationale":"This form of the verb is not used in this type of sentence."}]},{"question":"Complete the final 'Number Cruncher' sentence: ____ forty-two cardboard boxes in the cellar.","hint":"Decide if 'forty-two' is singular or plural.","options":[{"label":"A","text":"There is","isCorrect":false,"rationale":"This is used for one item, but 'forty-two' indicates many items."},{"label":"B","text":"There be","isCorrect":false,"rationale":"In a standard sentence, 'are' is the correct conjugated form for plural subjects."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The plural number 'forty-two' means the plural verb 'are' is the correct choice."},{"label":"D","text":"They is","isCorrect":false,"rationale":"This is grammatically incorrect because 'they' is plural and 'is' is singular."}]},{"question":"Which of these sentences is correct?","hint":"Make sure the verb ('is' or 'are') matches the number of objects.","options":[{"label":"A","text":"There is one silver mirror.","isCorrect":true,"rationale":"The word 'is' correctly matches the singular number 'one'."},{"label":"B","text":"There is six wooden chairs.","isCorrect":false,"rationale":"The singular verb 'is' cannot be used with the plural number 'six'."},{"label":"C","text":"There are a dusty bicycle.","isCorrect":false,"rationale":"The plural verb 'are' cannot be used with the singular item 'a dusty bicycle'."},{"label":"D","text":"There are one silver mirror.","isCorrect":false,"rationale":"The plural verb 'are' cannot be used with the singular item 'one silver mirror'."}]},{"question":"If you see the phrase 'ten ripe bananas', which starting phrase should you use?","hint":"Count how many bananas are being described.","options":[{"label":"A","text":"There are","isCorrect":true,"rationale":"The word 'ten' indicates more than one banana, so we use 'are'."},{"label":"B","text":"There is","isCorrect":false,"rationale":"We only use 'is' if there is just one banana."},{"label":"C","text":"There am","isCorrect":false,"rationale":"This verb form is never used with objects in this way."},{"label":"D","text":"It is","isCorrect":false,"rationale":"This would be used for one single object, not for ten bananas."}]},{"question":"Choose the correct verb for: ____ a helpful robot.","hint":"Check the word 'a' before 'helpful robot'.","options":[{"label":"A","text":"There was","isCorrect":false,"rationale":"Though singular, 'is' is the standard present tense match for the provided lists."},{"label":"B","text":"There aren't","isCorrect":false,"rationale":"This is plural and would not match the singular 'a robot'."},{"label":"C","text":"There is","isCorrect":true,"rationale":"Since there is only one robot, the singular 'is' is correct."},{"label":"D","text":"There are","isCorrect":false,"rationale":"The word 'are' is only for multiple robots."}]},{"question":"Fill in the blank: ____ twenty colourful balloons.","hint":"Look at the plural noun 'balloons' and the number 'twenty'.","options":[{"label":"A","text":"There isn't","isCorrect":false,"rationale":"This is singular and negative, which doesn't match the plural number 'twenty'."},{"label":"B","text":"There is","isCorrect":false,"rationale":"This would be used if there were only one balloon."},{"label":"C","text":"There are","isCorrect":true,"rationale":"The number 'twenty' is plural, so we use 'are'."},{"label":"D","text":"There am","isCorrect":false,"rationale":"This verb form does not belong in this sentence."}]},{"question":"Which of these is a plural phrase from the 'Nature Indoors' list?","hint":"Look for the sentence that uses the word 'are' and a number bigger than one.","options":[{"label":"A","text":"There are three tiny squirrels.","isCorrect":true,"rationale":"The number 'three' and the verb 'are' correctly identify a plural subject."},{"label":"B","text":"There is a trickling fountain.","isCorrect":false,"rationale":"This is a singular phrase because it describes only one fountain."},{"label":"C","text":"There is a giant oak tree.","isCorrect":false,"rationale":"This is singular as it refers to just one tree."},{"label":"D","text":"There is a small herb garden.","isCorrect":false,"rationale":"The word 'is' and 'a' both show that this is a singular subject."}]},{"question":"Fill in the blank: ____ five glowing crystals.","hint":"Is 'five' a singular number or a plural number?","options":[{"label":"A","text":"There are","isCorrect":true,"rationale":"The number 'five' means we must use the plural verb 'are'."},{"label":"B","text":"There is","isCorrect":false,"rationale":"This is only for singular items, but there are five crystals."},{"label":"C","text":"There be","isCorrect":false,"rationale":"The verb must be conjugated to 'are' for plural subjects."},{"label":"D","text":"There was","isCorrect":false,"rationale":"This is a singular past tense verb and does not match the plural crystals."}]}];
+const tr = {"correct":"Correct!","incorrect":"Incorrect","next":"Next Question →","seeResults":"See Results","complete":"Quiz Complete!","scoreText":"You got {correct} out of {total} correct","tryAgain":"Try Again","rightAnswer":"Right answer","notQuite":"Not quite"};
+let currentQ = 0, correctCount = 0, answered = false;
+
+function init() {
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === 0));
+  updateProgress();
+  document.querySelectorAll('.option').forEach(opt => opt.addEventListener('click', () => selectOption(opt)));
+  document.querySelectorAll('.next-btn').forEach(btn => btn.addEventListener('click', nextQuestion));
+}
+
+function selectOption(opt) {
+  if (answered) return;
+  answered = true;
+  const q = opt.closest('.question');
+  const options = q.querySelectorAll('.option');
+  const nextBtn = q.querySelector('.next-btn');
+  const isCorrect = opt.dataset.correct === 'true';
+  
+  // Mark all options as disabled
+  options.forEach(o => o.classList.add('disabled'));
+  
+  // Style selected option
+  opt.classList.add('selected', isCorrect ? 'correct' : 'incorrect');
+  
+  // Show correct answer if wrong
+  if (!isCorrect) {
+    const correctOpt = [...options].find(o => o.dataset.correct === 'true');
+    if (correctOpt) correctOpt.classList.add('show-correct');
+  }
+  
+  if (isCorrect) correctCount++;
+  
+  // Show feedback for ALL options that have rationale
+  options.forEach(o => {
+    const wrapper = o.closest('.option-wrapper');
+    const feedback = wrapper.querySelector('.option-feedback');
+    const rationale = o.dataset.rationale;
+    const isThisCorrect = o.dataset.correct === 'true';
+    
+    if (rationale && rationale.trim()) {
+      feedback.classList.remove('hidden');
+      feedback.classList.add(isThisCorrect ? 'correct-feedback' : 'incorrect-feedback');
+      
+      const statusEl = feedback.querySelector('.feedback-status');
+      statusEl.className = 'feedback-status ' + (isThisCorrect ? 'correct' : 'incorrect');
+      statusEl.innerHTML = isThisCorrect 
+        ? '✓ ' + tr.rightAnswer
+        : '✗ ' + tr.notQuite;
+    }
+  });
+  
+  nextBtn.classList.remove('hidden');
+  if (currentQ === quizData.length - 1) nextBtn.textContent = tr.seeResults;
+}
+
+function nextQuestion() {
+  answered = false;
+  currentQ++;
+  if (currentQ >= quizData.length) { showResults(); return; }
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === currentQ));
+  updateProgress();
+}
+
+function updateProgress() {
+  document.querySelector('.progress-fill').style.width = (currentQ / quizData.length * 100) + '%';
+}
+
+function showResults() {
+  document.querySelectorAll('.question').forEach(q => q.classList.remove('active'));
+  document.getElementById('results').classList.add('active');
+  const pct = Math.round((correctCount / quizData.length) * 100);
+  document.getElementById('score').textContent = pct + '%';
+  document.getElementById('score-text').textContent = tr.scoreText.replace('{correct}', correctCount).replace('{total}', quizData.length);
+  document.querySelector('.progress-fill').style.width = '100%';
+}
+
+function restart() {
+  currentQ = 0; correctCount = 0; answered = false;
+  document.getElementById('results').classList.remove('active');
+  document.querySelectorAll('.question').forEach((q, i) => {
+    q.classList.toggle('active', i === 0);
+    q.querySelectorAll('.option').forEach(o => o.classList.remove('selected', 'correct', 'incorrect', 'disabled', 'show-correct'));
+    q.querySelectorAll('.option-feedback').forEach(f => {
+      f.classList.add('hidden');
+      f.classList.remove('correct-feedback', 'incorrect-feedback');
+    });
+    const btn = q.querySelector('.next-btn');
+    btn.classList.add('hidden');
+    btn.textContent = tr.next;
+  });
+  updateProgress();
+}
+
+init();
+</script>
+</body>
+</html>
